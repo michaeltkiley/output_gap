@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pull raw FRED series used by the EDO model into data/fred.duckdb.
 
-Uses FRED's public fredgraph.csv endpoint (no API key required). Latest
+Uses FRED's keyed API when FRED_API_KEY is set, else the public fredgraph.csv endpoint. Latest
 revised vintage only -- see README for why.
 """
 import argparse
@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import duckdb
+import os
 import requests
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -41,13 +42,33 @@ FRED_SERIES = {
 FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
 
 
-def fetch_series(series_id: str) -> list[tuple[str, float]]:
+FRED_API_URL = "https://api.stlouisfed.org/fred/series/observations"
+
+
+def fred_csv_text(series_id: str) -> str:
+    """Two-column CSV (date, value; '.' = missing) for one FRED series. With FRED_API_KEY set it comes from the keyed API, because
+    the no-key fredgraph.csv endpoint has answered HTTP 403 to GitHub's runners since Dec 2026; without a key, or if the API
+    fails, it comes from fredgraph.csv. Messages never include the API URL, which holds the key."""
+    key = os.environ.get("FRED_API_KEY", "").strip()
+    if key:
+        try:
+            r = requests.get(FRED_API_URL, params=dict(series_id=series_id, api_key=key, file_type="json"), timeout=60)
+            r.raise_for_status()
+            return f"date,{series_id}\n" + "".join(f"{o['date']},{o['value']}\n" for o in r.json()["observations"])
+        except Exception as e:
+            code = getattr(getattr(e, "response", None), "status_code", None)
+            print(f"FRED API failed for {series_id} ({code or type(e).__name__}); trying fredgraph.csv", file=sys.stderr)
     resp = requests.get(FRED_CSV_URL.format(series_id=series_id), timeout=30)
     resp.raise_for_status()
-    reader = csv.reader(io.StringIO(resp.text))
+    return resp.text
+
+
+def fetch_series(series_id: str) -> list[tuple[str, float]]:
+    text = fred_csv_text(series_id)
+    reader = csv.reader(io.StringIO(text))
     header = next(reader)
     if len(header) != 2 or header[1] != series_id:
-        raise ValueError(f"unexpected response for {series_id}: {resp.text[:200]!r}")
+        raise ValueError(f"unexpected response for {series_id}: {text[:200]!r}")
     rows = []
     for row in reader:
         if len(row) != 2:

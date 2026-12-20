@@ -65,6 +65,8 @@ jobs:
         run: pip install -r rstar/scripts/requirements.txt
 
       - name: Ingest FRED data
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python3 rstar/scripts/ingest_fred.py
 
       - name: Ingest SPF long-run inflation expectations

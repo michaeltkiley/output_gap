@@ -73,6 +73,8 @@ jobs:
         run: pip install -r edo/scripts/requirements.txt
 
       - name: Ingest FRED data
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python3 edo/scripts/ingest_fred.py
 
       - name: Build model observables
