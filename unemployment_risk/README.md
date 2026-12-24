@@ -24,8 +24,9 @@ unemployment rate over horizon *h*, and measure it two ways:
   unemployment rate.
 - **Probability** (logit): `Prob(du(t+h) >= F^-1(0.80))`, the probability
   that the change exceeds the *unconditional* 80th percentile (a fixed
-  threshold: 0.75pp at h=4, ~1.9pp at h=12, computed from the estimation
-  sample).
+  threshold, computed from the estimation sample, so it moves as the sample
+  does: currently 0.47pp at h=4 and 1.87pp at h=12; 0.75pp at h=4 in the
+  paper's 1965-2019 sample).
 
 At two horizons: **h4** (1 year / 4 quarters) and **h12** (3 years / 12
 quarters).
